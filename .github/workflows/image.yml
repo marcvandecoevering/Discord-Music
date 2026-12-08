@@ -26,11 +26,6 @@ jobs:
       needed: ${{ steps.plan.outputs.needed }}
       baseline: ${{ steps.plan.outputs.baseline }}
     steps:
-      - name: Verify that the security patch resolves the findings
-        if: (github.event_name == 'schedule' || inputs.security_only == true)
-        env:
-          BASELINE: ${{ needs.scan.outputs.baseline }}
-        run: python3 .github/weekly_scan.py verify discord-music:test
       - if: (github.event_name == 'schedule' || inputs.security_only == true)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -61,6 +56,11 @@ jobs:
           docker exec qa node /app/test/audio.mjs
           docker exec qa node /app/test/transport.mjs
           docker exec qa sh -c 'test -f /app/app/server.js && test -f /app/public/app.js && command -v ffmpeg && test ! -e /opt/player && test ! -e /app/bridge'
+      - name: Verify that the security patch resolves the findings
+        if: (github.event_name == 'schedule' || inputs.security_only == true)
+        env:
+          BASELINE: ${{ needs.scan.outputs.baseline }}
+        run: python3 .github/weekly_scan.py verify discord-music:test
       - if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
