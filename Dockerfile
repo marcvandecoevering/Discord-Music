@@ -3,7 +3,7 @@ LABEL org.opencontainers.image.source="https://github.com/marcvandecoevering/Dis
       org.opencontainers.image.title="Discord-Music" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="2.0.0-beta.1"
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini util-linux \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini util-linux \
     && mkdir -p /usr/share/doc/discord-music \
     && dpkg-query -W > /usr/share/doc/discord-music/installed-packages.tsv \
     && sed 's/Types: deb$/Types: deb-src/' /etc/apt/sources.list.d/debian.sources > /etc/apt/sources.list.d/discord-music-source.sources \

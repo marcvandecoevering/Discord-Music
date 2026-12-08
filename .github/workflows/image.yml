@@ -3,12 +3,39 @@ on:
   pull_request:
   push:
     branches: [main, codex/independent-player]
+  schedule:
+    - cron: '27 5 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
+concurrency:
+  group: discord-music-publication-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: false
 jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+    steps:
+      - name: Verify that the security patch resolves the findings
+        if: github.event_name == 'schedule'
+        env:
+          BASELINE: ${{ needs.scan.outputs.baseline }}
+        run: python3 .github/weekly_scan.py verify discord-music:test
+      - if: github.event_name == 'schedule'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: plan
+        if: github.event_name == 'schedule'
+        run: python3 .github/weekly_scan.py plan
   image:
+    needs: scan
+    if: github.event_name != 'schedule' || needs.scan.outputs.needed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -16,8 +43,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - if: github.event_name == 'schedule'
+        run: npm audit fix --package-lock-only --ignore-scripts
       - run: npm ci && npm test
-      - run: docker build -t discord-music:test .
+      - run: docker build --pull -t discord-music:test .
       - name: Verify independent startup and audio
         run: |
           docker run -d --name qa --network none -e DISCORD_DISABLED=1 -e DISCORD_MUSIC_ADMIN_PASSWORD=integration-test discord-music:test
