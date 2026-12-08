@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '27 5 * * 1'
   workflow_dispatch:
+    inputs:
+      security_only:
+        description: Run the weekly security check
+        type: boolean
+        default: false
 permissions:
   contents: read
   packages: write
@@ -22,20 +27,20 @@ jobs:
       baseline: ${{ steps.plan.outputs.baseline }}
     steps:
       - name: Verify that the security patch resolves the findings
-        if: github.event_name == 'schedule'
+        if: (github.event_name == 'schedule' || inputs.security_only == true)
         env:
           BASELINE: ${{ needs.scan.outputs.baseline }}
         run: python3 .github/weekly_scan.py verify discord-music:test
-      - if: github.event_name == 'schedule'
+      - if: (github.event_name == 'schedule' || inputs.security_only == true)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - id: plan
-        if: github.event_name == 'schedule'
+        if: (github.event_name == 'schedule' || inputs.security_only == true)
         run: python3 .github/weekly_scan.py plan
   image:
     needs: scan
-    if: github.event_name != 'schedule' || needs.scan.outputs.needed == 'true'
+    if: (github.event_name != 'schedule' && inputs.security_only != true) || needs.scan.outputs.needed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - if: github.event_name == 'schedule'
+      - if: (github.event_name == 'schedule' || inputs.security_only == true)
         run: npm audit fix --package-lock-only --ignore-scripts
       - run: npm ci && npm test
       - run: docker build --pull -t discord-music:test .
